@@ -70,7 +70,7 @@ minimize/restore and a tray restore followed by further minimize/restore clicks.
 Neither the real desktop entry nor the user's running Thunderbird is changed.
 
 ```sh
-npm run test:gnome -- --package dist/0.1.6/thunderbird-closetobackground_0.1.6-1_all.deb
+npm run test:gnome -- --package dist/0.1.7/thunderbird-closetobackground_0.1.7-1_all.deb
 ```
 
 Add `--locale fr` to verify French tray menus, options and desktop notifications.

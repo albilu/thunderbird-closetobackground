@@ -117,6 +117,21 @@ window normally, while Thunderbird's own minimize button hides it in the tray.
 Converting compositor-only minimization into a tray hide remains a documented
 limitation; compositor minimization itself works.
 
+### 0.1.7 lock/unlock release verification
+
+On 2026-11-04, the 0.1.7 release passed all 33 JavaScript and 28 Python tests,
+four private D-Bus tests, the Debian/portable installation lifecycle checks, and
+real Thunderbird policy upgrade/removal tests. Both Debian and portable packages
+passed the complete GNOME Wayland integration in English and French. X11 smoke
+checks passed in English, French, regional French (`fr-CA`), and German fallback.
+
+Additional disposable GNOME checks verified restoration after terminating the
+actual helper and after pausing it until the heartbeat timeout, successful helper
+reconnection, maximized-window state, and hiding/restoring two real mail windows.
+The lock/unlock cases hold the lock longer than the tray reconnection grace,
+verify the window stays hidden after unlocking, and confirm explicit restore,
+persistent tray loss, add-on disable, and normal Quit still work.
+
 ### 0.1.6 localization verification
 
 On 2026-10-24, with the Thunderbird 153.4.0 ESR environment above, all 54
@@ -193,6 +208,10 @@ Test each Thunderbird major version before claiming compatibility with it.
     and the next click restores it. An unfocused visible window is focused first.
     Repeat after a tray restore, and check that a focus-only dock action remains
     focus-only. Use a disposable desktop configuration for changing settings.
+
+14. Hide Thunderbird, lock the screen for longer than three seconds, then unlock.
+    Confirm the tray returns and the window remains hidden. Restore explicitly,
+    then repeat with a permanently disabled tray and confirm recovery after unlock.
 
 Passing unit and isolated integration tests does not establish desktop-specific
 behavior. The GNOME release checklist remains necessary for distribution releases.

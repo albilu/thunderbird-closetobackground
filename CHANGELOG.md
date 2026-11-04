@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.7 — 2026-11-04
+
+- Keep hidden Thunderbird windows hidden when GNOME temporarily removes its tray
+  during screen lock and reconnects after unlocking.
+- Allow three seconds for tray reconnection after unlocking. Persistent tray loss
+  still restores hidden windows; new hides remain disabled during recovery.
+- Preserve immediate restoration on helper disconnect, add-on disable, and turning
+  background mode off. Explicit tray and launcher restoration remains available.
+- Add lock/reconnect regressions and real GNOME screen-lock verification with
+  disposable profiles and private display-manager/login services.
+
 ## 0.1.6 — 2026-10-24
 
 - Add French translations for the add-on description, settings and help,

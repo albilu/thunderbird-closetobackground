@@ -310,9 +310,11 @@ def main():
             """)
             Gio.bus_unown_name(owner_id)
             owner_id = None
-            time.sleep(.7)
             client.script(prelude + "win.document.title = 'Close to Background smoke main'; return true;")
-            assert visible()
+            deadline = time.monotonic() + 8
+            while not visible():
+                assert time.monotonic() < deadline, 'Persistent tray loss did not restore Thunderbird'
+                time.sleep(.1)
             print("PASS losing tray restores Thunderbird", flush=True)
             print("PASS Thunderbird integration", flush=True)
         except Exception:
