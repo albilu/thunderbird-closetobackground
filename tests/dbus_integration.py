@@ -37,6 +37,16 @@ class TrayIntegration(unittest.TestCase):
         self.messages = queue.Queue()
         self.registrations = queue.Queue()
         self.owner_id = None
+        self.locked = False
+        self.lock_node = Gio.DBusNodeInfo.new_for_xml("""<node><interface name="org.gnome.ScreenSaver">
+          <method name="GetActive"><arg type="b" direction="out"/></method>
+          <signal name="ActiveChanged"><arg type="b"/></signal>
+        </interface></node>""")
+        self.lock_object = self.bus.register_object(
+            "/org/gnome/ScreenSaver", self.lock_node.interfaces[0],
+            lambda *_args: _args[-1].return_value(GLib.Variant("(b)", (self.locked,))), None, None)
+        self.lock_owner = Gio.bus_own_name_on_connection(
+            self.bus, "org.gnome.ScreenSaver", Gio.BusNameOwnerFlags.NONE, None, None)
         self.node = Gio.DBusNodeInfo.new_for_xml(WATCHER_XML)
         self.object_id = self.bus.register_object(WATCHER_PATH, self.node.interfaces[0], self.register,
                                                   self.get_property, None)
@@ -62,6 +72,9 @@ class TrayIntegration(unittest.TestCase):
         self.host.stdout.close()
         if self.owner_id:
             Gio.bus_unown_name(self.owner_id)
+        if self.lock_owner:
+            Gio.bus_unown_name(self.lock_owner)
+        self.bus.unregister_object(self.lock_object)
         self.bus.unregister_object(self.object_id)
         self.loop.quit()
         self.thread.join(timeout=2)
@@ -133,6 +146,49 @@ class TrayIntegration(unittest.TestCase):
         self.owner_id = None
         self.wait_message("status", available=False)
         self.own_watcher()
+
+    def set_locked(self, active):
+        self.locked = active
+        self.bus.emit_signal(None, "/org/gnome/ScreenSaver", "org.gnome.ScreenSaver",
+                             "ActiveChanged", GLib.Variant("(b)", (active,)))
+
+    def test_screen_lock_reconnect_and_persistent_tray_loss(self):
+        self.writer.send({"type": "hello", "enabled": True, "showUnread": True, "unread": 0, "incomplete": False})
+        self.wait_message("status", available=False, recovering=False)
+        self.own_watcher()
+        Gio.bus_unown_name(self.owner_id)
+        self.owner_id = None
+        self.wait_message("status", available=False, recovering=True)
+        self.set_locked(True)  # Tray loss may arrive before the lock signal.
+        time.sleep(3.5)
+        self.writer.send({"type": "hello", "enabled": True, "showUnread": True, "unread": 0, "incomplete": False})
+        self.wait_message("status", available=False, recovering=True)
+        self.set_locked(False)
+        time.sleep(.3)
+        self.own_watcher()
+        time.sleep(3.5)
+        while not self.messages.empty():
+            message = self.messages.get_nowait()
+            self.assertFalse(message.get("type") == "status" and not message.get("available")
+                             and not message.get("recovering"), message)
+        Gio.bus_unown_name(self.owner_id)
+        self.owner_id = None
+        self.wait_message("status", available=False, recovering=True)
+        self.wait_message("status", available=False, recovering=False)
+
+    def test_missing_tray_after_unlock_restores_even_when_lock_service_exits(self):
+        self.writer.send({"type": "hello", "enabled": True, "showUnread": True, "unread": 0, "incomplete": False})
+        self.wait_message("status", available=False, recovering=False)
+        self.own_watcher()
+        self.set_locked(True)
+        Gio.bus_unown_name(self.owner_id)
+        self.owner_id = None
+        self.wait_message("status", available=False, recovering=True)
+        time.sleep(3.5)
+        # Losing the screensaver service must not leave recovery stuck forever.
+        Gio.bus_unown_name(self.lock_owner)
+        self.lock_owner = 0
+        self.wait_message("status", available=False, recovering=False)
 
     def test_french_menu_tooltip_and_legacy_english_fallback(self):
         self.writer.send({"type": "hello", "enabled": True, "showUnread": True, "unread": 2, "incomplete": False})

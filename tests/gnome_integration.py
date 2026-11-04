@@ -52,7 +52,7 @@ def main():
     dock = 'dash-to-dock@micxgx.gmail.com'
     if not (Path('/usr/share/gnome-shell/extensions') / dock).is_dir():
         raise SystemExit('Install the system Dash to Dock extension before this test.')
-    process = shell = None
+    process = shell = lock_services = None
     with tempfile.TemporaryDirectory(prefix='thunderbird-gnome-smoke-', ignore_cleanup_errors=True) as directory:
         work = Path(directory)
         environment = {**os.environ, 'MOZ_ENABLE_WAYLAND': '1', 'MOZ_MARIONETTE': '1',
@@ -60,7 +60,9 @@ def main():
                        'XDG_DATA_HOME': str(work / 'data'), 'XDG_RUNTIME_DIR': str(work / 'runtime'),
                        'XDG_CURRENT_DESKTOP': 'GNOME', 'XDG_SESSION_TYPE': 'wayland',
                        'WAYLAND_DISPLAY': 'tray-smoke-wayland', 'GSETTINGS_BACKEND': 'keyfile',
-                       'LIBGL_ALWAYS_SOFTWARE': '1', 'GIO_USE_VFS': 'local', 'NO_AT_BRIDGE': '1'}
+                       'LIBGL_ALWAYS_SOFTWARE': '1', 'GIO_USE_VFS': 'local', 'NO_AT_BRIDGE': '1',
+                       'DBUS_SYSTEM_BUS_ADDRESS': os.environ['DBUS_SESSION_BUS_ADDRESS'],
+                       'XDG_SESSION_ID': 'private'}
         environment.pop('DISPLAY', None)
         (work / 'runtime').mkdir(mode=0o700)
         bus.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
@@ -123,6 +125,10 @@ def main():
         shell_log = work / 'gnome.log'
         thunderbird_log = work / 'thunderbird.log'
         try:
+            ready = work / 'lock-services-ready'
+            lock_services = subprocess.Popen(
+                [sys.executable, str(ROOT / 'tests/fixtures/lock-services.py'), str(ready)], env=environment)
+            wait(ready.exists, 'private GDM/logind services', 5)
             with shell_log.open('w') as output:
                 shell = subprocess.Popen(['gnome-shell', '--headless', '--wayland', '--no-x11',
                                           '--wayland-display=tray-smoke-wayland', '--virtual-monitor=1280x900'],
@@ -437,6 +443,29 @@ def main():
             client.script(set_notifications, [False])
             print('PASS notifications checkbox, disabled test button, opt-in, and test notification icon', flush=True)
             client.script(prelude + 'win.document.title = arguments[0]; await api.hideAll(); return true;', [TITLE])
+            wait(lambda: not visible(), 'hidden before GNOME lock')
+            call('org.gnome.Shell', '/net/thunderbird/TrayTest', 'net.thunderbird.TrayTest',
+                 'SetLocked', GLib.Variant('(b)', (True,)))
+            def locked():
+                return call('org.gnome.Shell.ScreenShield', '/org/gnome/ScreenSaver',
+                            'org.gnome.ScreenSaver', 'GetActive').unpack()[0]
+            def has_watcher():
+                return call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
+                            'NameHasOwner', GLib.Variant('(s)', ('org.kde.StatusNotifierWatcher',))).unpack()[0]
+            wait(locked, 'active GNOME lock screen')
+            wait(lambda: not has_watcher(), 'tray extension removed while locked')
+            time.sleep(3.5)
+            assert not visible(), 'A lock must not restore hidden Thunderbird'
+            call('org.gnome.Shell', '/net/thunderbird/TrayTest', 'net.thunderbird.TrayTest',
+                 'SetLocked', GLib.Variant('(b)', (False,)))
+            wait(lambda: not locked(), 'GNOME screen unlocked')
+            destination = wait(helper_destination, 'tray reconnected after unlock')
+            time.sleep(3.5)
+            assert not visible(), 'Unlock must not restore hidden Thunderbird'
+            menu_action(1)
+            wait(visible, 'explicit restore after unlocking')
+            print('PASS actual GNOME lock/unlock preserves hidden Thunderbird and explicit restore', flush=True)
+            client.script(prelude + 'await api.hideAll(); return true;')
             wait(lambda: not visible(), 'hidden before GNOME tray loss')
             call('org.gnome.Shell.Extensions', '/org/gnome/Shell/Extensions', 'org.gnome.Shell.Extensions',
                  'DisableExtension', GLib.Variant('(s)', (indicator,)))
@@ -475,7 +504,7 @@ def main():
                     print(log.read_text()[-12000:], file=sys.stderr)
             raise
         finally:
-            for child in (process, shell):
+            for child in (process, shell, lock_services):
                 if child and child.poll() is None:
                     child.terminate()
                     try:

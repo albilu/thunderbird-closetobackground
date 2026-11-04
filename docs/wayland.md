@@ -16,8 +16,11 @@ the runtime.
   after restoring from the tray. An unfocused visible window is focused first.
 - Unread badges, optional new-mail notifications (off by default), and
   enable/disable settings work. Notifications use Thunderbird's original icon.
-- Disabling the tray extension, losing the helper, or disabling the add-on
-  restores hidden windows instead of leaving Thunderbird inaccessible.
+- Screen lock and unlock keep hidden windows hidden while GNOME reconnects its
+  tray extension. New hides are disabled while the tray is unavailable.
+- Persistent tray loss restores hidden windows after a three-second reconnection
+  grace, starting after unlock if locked. Helper loss and disabling the add-on or
+  background mode still restore immediately.
 - Normal Quit exits Thunderbird and its helper.
 
 GNOME still needs an enabled AppIndicator/StatusNotifier tray extension. A native
@@ -51,7 +54,8 @@ and verifies that the XPI installs automatically, with disabling allowed. It
 uses an isolated application directory and the unchanged system executable.
 The test loads the release helper, clicks the minimize command used by
 the titlebar, tests compositor close, direct tray activation, synthetic local mail,
-notification creation, unread updates, preferences, tray disappearance/recovery,
+notification creation, unread updates, preferences, actual screen lock/unlock,
+tray disappearance/recovery,
 add-on disable, and normal Quit. It uses temporary desktop settings, profiles,
 and a private D-Bus session. No personal mail account or desktop extension is
 changed.

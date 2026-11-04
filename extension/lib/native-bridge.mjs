@@ -47,6 +47,7 @@ export class NativeBridge {
         if (message.type === "status") {
           this.retryDelay = 1000;
           this.onStatus({available: message.available === true,
+            recovering: message.available === false && message.recovering === true,
             message: this.helperMessage(message)});
         } else if (message.type === "action") {
           if (["restore", "hide", "toggle", "settings", "quit"].includes(message.action)) {

@@ -2,10 +2,12 @@
 
 from pathlib import Path
 import os
+import time
 from gi.repository import Gio, GLib
 
 from icons import argb_pixmaps
 from protocol import ProtocolError, VERSION, tray_strings
+from recovery import SessionLock, TrayRecovery
 
 SNI = "org.kde.StatusNotifierItem"
 MENU = "com.canonical.dbusmenu"
@@ -25,6 +27,11 @@ class Tray:
         self.strings = {}
         self.available = False
         self.handshake = False
+        self.session_lock = SessionLock()
+        self.recovery = TrayRecovery()
+        self.last_status = None
+        self.status_message = "Waiting for the desktop tray. Enable GNOME AppIndicator support."
+        self.status_key = "helperWaiting"
         self.watcher_owner = None
         self.registering = False
         self.name_ready = False
@@ -44,16 +51,32 @@ class Tray:
         self.subscription = self.bus.signal_subscribe(WATCHER, WATCHER, None, WATCHER_PATH, None,
                                                      Gio.DBusSignalFlags.NONE, self.watcher_signal)
         self.retry_timer = GLib.timeout_add_seconds(5, self.retry_registration)
+        self.recovery_timer = GLib.timeout_add(250, self.publish_status)
 
-    def status(self, available, message, message_key):
+    def status(self, available, message, message_key, *, hard_failure=False):
         changed = self.available != available
         self.available = available
         if changed:
             self.revision += 1
             self.bus.emit_signal(None, MENU_PATH, MENU, "LayoutUpdated",
                                  GLib.Variant("(ui)", (self.revision, 0)))
-        if self.handshake:
-            self.send({"type": "status", "available": available, "message": message, "messageKey": message_key})
+        if hard_failure:
+            self.recovery.reset()
+        self.status_message = message
+        self.status_key = message_key
+        self.publish_status()
+
+    def publish_status(self, force=False):
+        recovering = self.recovery.recovering(self.available, self.session_lock.locked, time.monotonic())
+        status = {"type": "status", "available": self.available, "recovering": recovering,
+                  "message": self.status_message, "messageKey": self.status_key}
+        if recovering:
+            status.update(message="Waiting for the desktop tray. Enable GNOME AppIndicator support.",
+                          messageKey="helperWaiting")
+        if self.handshake and (force or status != self.last_status):
+            self.last_status = status
+            self.send(status)
+        return GLib.SOURCE_CONTINUE
 
     def watcher_appeared(self, _connection, _name, owner):
         self.watcher_owner = owner
@@ -66,7 +89,7 @@ class Tray:
 
     def name_lost(self, _connection, _name):
         self.name_ready = False
-        self.status(False, "The tray helper lost its desktop connection.", "helperDesktopLost")
+        self.status(False, "The tray helper lost its desktop connection.", "helperDesktopLost", hard_failure=True)
 
     def watcher_vanished(self, _connection, _name):
         self.watcher_owner = None
@@ -151,9 +174,7 @@ class Tray:
                                  GLib.Variant("(ui)", (self.revision, 0)))
         if kind == "hello":
             self.handshake = True
-            self.status(self.available, "Connected to the desktop tray." if self.available else
-                        "Waiting for the desktop tray. Enable GNOME AppIndicator support.",
-                        "helperConnected" if self.available else "helperWaiting")
+            self.publish_status(force=True)
 
     @property
     def badge_count(self):
@@ -263,6 +284,8 @@ class Tray:
 
     def close(self):
         GLib.source_remove(self.retry_timer)
+        GLib.source_remove(self.recovery_timer)
+        self.session_lock.close()
         Gio.bus_unwatch_name(self.watch_id)
         Gio.bus_unown_name(self.owner_id)
         self.bus.signal_unsubscribe(self.subscription)

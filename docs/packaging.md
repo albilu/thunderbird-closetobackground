@@ -18,7 +18,9 @@ metadata so it can reproduce a customized build. No root access or downloads are
 needed to build. Building `.deb` requires the `dpkg-deb` tool from `dpkg`.
 
 Every XPI includes the English and French `_locales` catalogs. The Debian package
-and runtime tarball embed that same XPI; the helper receives localized tray text
+and runtime tarball embed that same XPI. Both include the helper's `recovery.py`
+lock monitor and recovery policy; update the helper and XPI together for lock/unlock
+handling. The helper receives localized tray text
 from the add-on and needs no separate language pack or compiled translation files.
 
 ```sh

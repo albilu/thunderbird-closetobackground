@@ -38,6 +38,7 @@ function syncTray() {
 async function applyPolicy() {
   try {
     await api.backgroundWindows.configure({enabled: settings.enabled && tray.available,
+      preserveHidden: settings.enabled && tray.recovering === true,
       closeToTray: settings.closeToTray, minimizeToTray: settings.minimizeToTray});
     windowError = "";
   } catch (error) {

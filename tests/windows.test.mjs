@@ -248,3 +248,34 @@ test("focus does not interrupt quitting or change compose-window behavior", asyn
   f.hooks.onLoadWindow(compose);
   assert.equal(compose.focus, original);
 });
+
+
+test("tray recovery preserves hidden windows while preventing new hides", async () => {
+  const f = fixture();
+  await f.api.configure({enabled: true, closeToTray: true, minimizeToTray: true});
+  await f.api.hideAll();
+  await f.api.configure({enabled: false, preserveHidden: true, closeToTray: true, minimizeToTray: true});
+  assert.equal(f.win.base.visibility, false);
+  await assert.rejects(f.api.hideAll(), /tray is not available/);
+  assert.equal(f.close().prevented, false);
+  const second = f.makeWindow(); f.hooks.onLoadWindow(second);
+  second.close();
+  assert.equal(second.closed, true);
+  await f.api.configure({enabled: true, closeToTray: true, minimizeToTray: true});
+  assert.equal(f.win.base.visibility, false, "Reconnection must not reveal the existing window");
+  await f.api.configure({enabled: false, preserveHidden: true, closeToTray: true, minimizeToTray: true});
+  await f.api.restoreAll();
+  assert.equal(f.win.base.visibility, true, "Explicit restore must work during recovery");
+});
+
+test("persistent failure and add-on disable restore even during tray recovery", async () => {
+  for (const shutdown of [false, true]) {
+    const f = fixture();
+    await f.api.configure({enabled: true, closeToTray: true, minimizeToTray: true});
+    await f.api.hideAll();
+    await f.api.configure({enabled: false, preserveHidden: true, closeToTray: true, minimizeToTray: true});
+    if (shutdown) f.instance.onShutdown(false);
+    else await f.api.configure({enabled: false, closeToTray: true, minimizeToTray: true});
+    assert.equal(f.win.base.visibility, true);
+  }
+});

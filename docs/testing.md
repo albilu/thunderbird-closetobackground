@@ -7,7 +7,7 @@
   concurrent counts, partial failures, paginated new mail, list disposal, native
   handshake/version/failure/backoff, stale connection events, main-window scope,
   close/minimize interception, focus-driven restoration, visible-window behavior,
-  canceled quit, and teardown.
+  canceled quit, lock-recovery deferral without new hides, and teardown.
   Localization checks cover English/French catalog and placeholder parity,
   manifest/options references, document language and accessible labels, plural
   forms, number formatting, translated helper status/errors, reconnects and
@@ -20,6 +20,8 @@
 - `npm run test:dbus`: actual helper and Gio calls on a private session bus.
   Exercises absent watcher, registration, icon/count changes, direct activation,
   every menu action, disable state, watcher disappearance/recovery, and EOF exit.
+  Lock tests cover tray loss before the lock signal, long locks, reconnection
+  after unlock, persistent loss, and a disappearing lock service.
   It also checks French menu labels, title/tooltip updates without count changes,
   menu actions after localization and English fallback for older add-ons.
 
@@ -41,7 +43,8 @@ No test needs real accounts or credentials. Builds require no network access.
   minimize commands, tray registration/actions, synthetic local mail counts,
   notification opt-in/out, original Thunderbird artwork and the decoded image in
   GNOME's actual notification, click-to-restore, mark-read updates, enable/disable
-  preferences, tray loss, add-on teardown, and normal Quit. Also starts a real second Thunderbird process
+  preferences, actual screen lock/unlock beyond the recovery grace, persistent
+  tray loss, add-on teardown, and normal Quit. Also starts a real second Thunderbird process
   and activates the private GNOME application launcher, checking restoration of
   the same window and completion of startup. Exercises Dash to Dock's actual
   primary-click handler with the **Minimize window** setting: focus an unfocused
@@ -70,6 +73,14 @@ No test needs real accounts or credentials. Builds require no network access.
   is already installed. They never alter real policies or security settings.
 
 ## Verified environment
+
+On 2026-11-04, the lock/unlock fix passed 33 JavaScript tests, 28 Python tests,
+four private D-Bus tests, and the full English GNOME Wayland integration using a
+freshly built temporary Debian package on the environment below. The actual
+GNOME screen lock removes AppIndicator for longer than the reconnection grace;
+Thunderbird remains hidden after unlock and still responds to explicit restore.
+Persistent tray loss and add-on disable restore normally. This focused recheck
+does not replace the release/package/locale matrix below.
 
 On 2026-10-24, on Kali GNU/Linux Rolling (2025.4): Thunderbird **153.4.0 ESR**,
 GNOME Shell **50.4**, the system

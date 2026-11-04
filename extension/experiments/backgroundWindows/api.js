@@ -191,7 +191,8 @@ var backgroundWindows = (() => {
             throw new Error("Close to Background supports Linux only.");
           }
           this.configuration = {...configuration};
-          if (!configuration.enabled) this.restore();
+          // A lock temporarily removes GNOME's tray; new hides remain disabled.
+          if (!configuration.enabled && !configuration.preserveHidden) this.restore();
         },
         hideAll: async () => {
           if (!this.configuration.enabled || this.quitting) throw new Error("The tray is not available.");

@@ -8,6 +8,7 @@ import {dockManager} from 'file:///usr/share/gnome-shell/extensions/dash-to-dock
 
 // Installed only in the test's temporary XDG_DATA_HOME, never in the user's Shell.
 const XML = `<node><interface name="net.thunderbird.TrayTest">
+  <method name="SetLocked"><arg type="b" direction="in"/></method>
   <method name="Windows"><arg type="s" direction="out"/></method>
   <method name="Close"><arg type="s" direction="in"/></method>
   <method name="Minimize"><arg type="s" direction="in"/></method>
@@ -23,6 +24,10 @@ export default class TrayTestInspector extends Extension {
   enable() {
     this.exported = Gio.DBusExportedObject.wrapJSObject(XML, this);
     this.exported.export(Gio.DBus.session, '/net/thunderbird/TrayTest');
+  }
+  SetLocked(locked) {
+    if (locked) Main.screenShield.lock(false);
+    else Main.screenShield.deactivate(false);
   }
   Windows() {
     return JSON.stringify(global.get_window_actors().map(actor => ({

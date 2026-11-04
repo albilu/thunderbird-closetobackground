@@ -17,6 +17,7 @@
         "async": true,
         "parameters": [{"name": "configuration", "type": "object", "properties": {
           "enabled": {"type": "boolean"},
+          "preserveHidden": {"type": "boolean", "optional": true},
           "closeToTray": {"type": "boolean"},
           "minimizeToTray": {"type": "boolean"}
         }}]

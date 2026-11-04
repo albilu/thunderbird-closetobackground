@@ -7,7 +7,7 @@ HOST_NAME = "net.thunderbird.closetobackground"
 EXTENSION_ID = "closetobackground@thunderbird-background.local"
 # Keep the original per-user location for seamless upgrades from 0.1.0.
 APP_DIRECTORY = "thunderbird-close-to-background"
-NATIVE_FILES = ("host.py", "protocol.py", "tray.py", "icons.py", "interfaces.xml")
+NATIVE_FILES = ("host.py", "protocol.py", "tray.py", "recovery.py", "icons.py", "interfaces.xml")
 SYSTEM_HELPER = Path("/usr/share") / PACKAGE_NAME / "native/host.py"
 SYSTEM_MANIFEST = Path("/usr/lib/mozilla/native-messaging-hosts") / f"{HOST_NAME}.json"
 SYSTEM_XPI = Path('/usr/share') / PACKAGE_NAME / f'{PACKAGE_NAME}.xpi'

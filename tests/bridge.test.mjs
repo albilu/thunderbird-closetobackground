@@ -93,3 +93,23 @@ test("French helper diagnostics preserve fail-safe behavior and English legacy f
   assert.match(f.statuses.at(-1).message, /ne répond plus/);
   f.bridge.stop();
 });
+
+
+test("temporary tray recovery never enables hiding and helper loss clears the deferral", () => {
+  const f = fixture(); f.bridge.start();
+  const port = f.ports[0];
+  port.onMessage.emit({protocol: 1, type: "status", available: false, recovering: true});
+  assert.equal(f.statuses.at(-1).available, false);
+  assert.equal(f.statuses.at(-1).recovering, true);
+  port.onMessage.emit({protocol: 1, type: "status", available: true, recovering: true});
+  assert.equal(f.statuses.at(-1).recovering, false);
+  for (const recovering of [undefined, "true", 1, false]) {
+    port.onMessage.emit({protocol: 1, type: "status", available: false, recovering});
+    assert.equal(f.statuses.at(-1).recovering, false);
+  }
+  port.onMessage.emit({protocol: 1, type: "status", available: false, recovering: true});
+  port.onDisconnect.emit();
+  assert.equal(f.statuses.at(-1).available, false);
+  assert.notEqual(f.statuses.at(-1).recovering, true);
+  f.bridge.stop();
+});

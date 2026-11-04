@@ -77,8 +77,20 @@ add-ons without translated tray strings receive the helper's English defaults.
 
 The startup/default policy is **no hiding**. A helper must use the same protocol
 version, see a watcher with a registered host, and successfully register its item
-before the extension enables interception. Watcher disappearance clears readiness
-and triggers restoration. Watcher return re-registers the item.
+before the extension enables interception. Watcher disappearance immediately clears
+readiness, preventing new hides. After a previously working tray disappears, the
+helper allows three seconds for reconnection before restoring existing hidden
+windows. While the screen is locked, restoration waits; unlocking starts a fresh
+three-second grace period. Watcher return re-registers the item and cancels the
+pending restoration without showing or focusing windows.
+
+The helper observes existing GNOME ScreenShield/ScreenSaver and freedesktop
+ScreenSaver services asynchronously, without starting a screensaver. Lock signals
+may follow tray disappearance, so the grace also covers that ordering. Missing
+lock services use the ordinary bounded grace; losing a lock service clears its
+state. Repeated failed registrations cannot extend the deadline. A lost helper
+D-Bus connection, helper disconnect, or disabling background mode bypasses this
+deferral. Explicit Show/launcher actions remain available during recovery.
 
 The extension handles EOF/disconnect and probes the helper every ten seconds.
 More than thirty seconds without a response drops the connection and restores
@@ -109,10 +121,17 @@ Helper → extension:
 
 | Type | Additional fields | Meaning |
 | --- | --- | --- |
-| `status` | `available` boolean, `message` string; optional `messageKey` string | Whether it is safe to hide windows |
+| `status` | `available` boolean, `message` string; optional `messageKey` string and `recovering` boolean | Whether it is safe to hide windows |
 | `action` | `action`: `restore`, `hide`, `toggle`, `settings`, or `quit` | User tray interaction |
 | `pong` | None | Liveness reply |
 | `error` | `message` string; optional `messageKey` string | Dependency, protocol, or startup failure |
+
+The optional `recovering: true` status is valid only with `available: false`
+after a previously working tray disappears. It asks the extension to preserve
+already-hidden windows during lock/reconnection; it never authorizes new hides.
+It becomes false when the tray returns or the grace expires. Startup, hard
+failures, and messages from older helpers default to no deferral. Both the helper
+and add-on must be updated for lock-aware recovery; protocol v1 remains compatible.
 
 The optional v1 `strings` object accepts only `title`, `show`, `hide`, `enable`,
 `settings`, and `quit`. Each value is a nonempty string of at most 512 Unicode
